@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import gridElements from '../data/generated/grid-elements.json';
 import fullElements from '../data/generated/elements.json';
+import { gridElements as layoutElements } from '../src/lib/grid';
+import { allElements, getElement } from '../src/lib/data';
 
 /**
  * These tests verify that grid-elements.json is a suitable replacement for
@@ -35,6 +37,14 @@ const GRID_REQUIRED_FIELDS = [
 ] as const;
 
 describe('grid-elements.json suitability for PeriodicTable', () => {
+  it('supplies the same slim records to layout and symbol lookup', () => {
+    expect(layoutElements).toEqual(gridElements);
+    expect(allElements).toEqual(gridElements);
+    for (const element of gridElements) {
+      expect(getElement(element.symbol)).toEqual(element);
+    }
+  });
+
   it('contains exactly 118 elements', () => {
     expect(gridElements).toHaveLength(118);
   });
