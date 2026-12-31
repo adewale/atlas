@@ -1,3 +1,4 @@
+import { allElements as elements, getElement } from './data';
 import elementsJson from '../../data/generated/elements.json';
 import groupsJson from '../../data/generated/groups.json';
 import periodsJson from '../../data/generated/periods.json';
@@ -17,6 +18,7 @@ import type {
   CategoryData,
   DiscovererData,
   ElementRecord,
+  GridElement,
   GroupData,
   PeriodData,
 } from './types';
@@ -32,7 +34,6 @@ const DEFAULT_DESCRIPTION =
 const INDEX_ROBOTS = 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1';
 const NOINDEX_ROBOTS = 'noindex,follow';
 
-const elements = elementsJson as ElementRecord[];
 const groups = groupsJson as GroupData[];
 const periods = periodsJson as PeriodData[];
 const blocks = blocksJson as BlockData[];
@@ -40,11 +41,10 @@ const categories = categoriesJson as CategoryData[];
 const anomalies = anomaliesJson as AnomalyData[];
 const discoverers = discoverersJson as DiscovererData[];
 
-const elementBySymbol = new Map(elements.map((element) => [element.symbol, element]));
 const indexableComparisonPaths = Object.freeze([
   ...new Set(
     elements
-      .map((element) => getFolioComparisonPath(element, (symbol) => elementBySymbol.get(symbol)))
+      .map((element) => getFolioComparisonPath(element, getElement))
       .filter((path): path is string => path != null),
   ),
 ]);
@@ -510,7 +510,7 @@ function groupMetadata(group: GroupData): SeoMetadata {
     description: group.description,
     schemaType: 'CollectionPage',
     breadcrumbs: [{ name: 'Atlas', path: '/' }, { name: 'Groups', path: '/groups' }, { name: `Group ${group.n}`, path }],
-    listEntries: group.elements.map((symbol) => ({ name: elementBySymbol.get(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
+    listEntries: group.elements.map((symbol) => ({ name: getElement(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
   });
 }
 
@@ -522,7 +522,7 @@ function periodMetadata(period: PeriodData): SeoMetadata {
     description: period.description,
     schemaType: 'CollectionPage',
     breadcrumbs: [{ name: 'Atlas', path: '/' }, { name: 'Periods', path: '/periods' }, { name: period.label, path }],
-    listEntries: period.elements.map((symbol) => ({ name: elementBySymbol.get(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
+    listEntries: period.elements.map((symbol) => ({ name: getElement(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
   });
 }
 
@@ -534,7 +534,7 @@ function blockMetadata(block: BlockData): SeoMetadata {
     description: block.description,
     schemaType: 'CollectionPage',
     breadcrumbs: [{ name: 'Atlas', path: '/' }, { name: 'Blocks', path: '/blocks' }, { name: block.label, path }],
-    listEntries: block.elements.map((symbol) => ({ name: elementBySymbol.get(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
+    listEntries: block.elements.map((symbol) => ({ name: getElement(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
   });
 }
 
@@ -546,7 +546,7 @@ function categoryMetadata(category: CategoryData): SeoMetadata {
     description: category.description,
     schemaType: 'CollectionPage',
     breadcrumbs: [{ name: 'Atlas', path: '/' }, { name: 'Categories', path: '/categories' }, { name: category.label, path }],
-    listEntries: category.elements.map((symbol) => ({ name: elementBySymbol.get(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
+    listEntries: category.elements.map((symbol) => ({ name: getElement(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
   });
 }
 
@@ -573,20 +573,20 @@ function anomalyMetadata(anomaly: AnomalyData): SeoMetadata {
     description: anomaly.description,
     schemaType: 'CollectionPage',
     breadcrumbs: [{ name: 'Atlas', path: '/' }, { name: 'Anomalies', path: '/anomalies' }, { name: anomaly.label, path }],
-    listEntries: anomaly.elements.map((symbol) => ({ name: elementBySymbol.get(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
+    listEntries: anomaly.elements.map((symbol) => ({ name: getElement(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
   });
 }
 
 function discovererMetadata(discoverer: DiscovererData): SeoMetadata {
   const path = `/discoverers/${encodeURIComponent(discoverer.name)}`;
-  const elementNames = discoverer.elements.map((symbol) => elementBySymbol.get(symbol)?.name ?? symbol);
+  const elementNames = discoverer.elements.map((symbol) => getElement(symbol)?.name ?? symbol);
   return createPageMetadata({
     path,
     heading: `${discoverer.name} — Element Discoveries`,
     description: `${discoverer.name} is credited in Atlas with ${discoverer.elements.length} element discover${discoverer.elements.length === 1 ? 'y' : 'ies'}: ${elementNames.join(', ')}.`,
     schemaType: 'CollectionPage',
     breadcrumbs: [{ name: 'Atlas', path: '/' }, { name: 'Discoverers', path: '/discoverers' }, { name: discoverer.name, path }],
-    listEntries: discoverer.elements.map((symbol) => ({ name: elementBySymbol.get(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
+    listEntries: discoverer.elements.map((symbol) => ({ name: getElement(symbol)?.name ?? symbol, path: `/elements/${symbol}` })),
   });
 }
 
@@ -609,15 +609,14 @@ function eraMetadata(era: (typeof ERA_BINS)[number]): SeoMetadata {
 }
 
 export function canonicalComparisonPath(symbol: string, other: string): string | null {
-  const elementA = elementBySymbol.get(symbol);
-  const elementB = elementBySymbol.get(other);
+  const elementA = getElement(symbol);
+  const elementB = getElement(other);
   if (!elementA || !elementB) return null;
   return canonicalComparisonPathForElements(elementA, elementB);
 }
 
-function comparisonMetadata(elementA: ElementRecord, elementB: ElementRecord): SeoMetadata {
-  const canonicalPath = canonicalComparisonPath(elementA.symbol, elementB.symbol);
-  if (!canonicalPath || canonicalPath === `/elements/${elementA.symbol}`) return elementMetadata(elementA);
+function comparisonMetadata(elementA: GridElement, elementB: GridElement): SeoMetadata {
+  const canonicalPath = canonicalComparisonPathForElements(elementA, elementB);
   const [first, second] = elementA.atomicNumber < elementB.atomicNumber
     ? [elementA, elementB]
     : [elementB, elementA];
@@ -651,7 +650,18 @@ function comparisonMetadata(elementA: ElementRecord, elementB: ElementRecord): S
   });
 }
 
+/** Build and Pages Function entry point. Only these callers need the full catalog. */
 export function getSeoMetadata(pathname: string): SeoMetadata | null {
+  return getRouteMetadata(pathname, symbol =>
+    (elementsJson as ElementRecord[]).find(element => element.symbol === symbol),
+  );
+}
+
+/** The browser already has the active folio. Other routes only need grid fields. */
+export function getRouteMetadata(
+  pathname: string,
+  resolveFolio?: (symbol: string) => ElementRecord | undefined,
+): SeoMetadata | null {
   const path = normalizePath(pathname);
   const knownStatic = staticMetadata(path);
   if (knownStatic) return knownStatic;
@@ -659,15 +669,20 @@ export function getSeoMetadata(pathname: string): SeoMetadata | null {
   const segments = path.split('/').filter(Boolean);
   if (segments.length === 2 && segments[0] === 'elements') {
     const symbol = safeDecode(segments[1]);
-    const element = symbol ? elementBySymbol.get(symbol) : undefined;
+    const element = symbol ? resolveFolio?.(symbol) : undefined;
     return element ? elementMetadata(element) : null;
   }
   if (segments.length === 4 && segments[0] === 'elements' && segments[2] === 'compare') {
     const symbol = safeDecode(segments[1]);
     const other = safeDecode(segments[3]);
-    const elementA = symbol ? elementBySymbol.get(symbol) : undefined;
-    const elementB = other ? elementBySymbol.get(other) : undefined;
-    return elementA && elementB ? comparisonMetadata(elementA, elementB) : null;
+    const elementA = symbol ? getElement(symbol) : undefined;
+    const elementB = other ? getElement(other) : undefined;
+    if (!elementA || !elementB) return null;
+    if (elementA.symbol === elementB.symbol) {
+      const element = resolveFolio?.(elementA.symbol);
+      return element ? elementMetadata(element) : null;
+    }
+    return comparisonMetadata(elementA, elementB);
   }
   if (segments.length !== 2) return null;
 
@@ -730,7 +745,7 @@ export function* getIndexableSeoRoutes(): Generator<SeoMetadata> {
     const metadata = getSeoMetadata(path);
     if (metadata) yield metadata;
   }
-  for (const element of elements) yield elementMetadata(element);
+  for (const element of elementsJson as ElementRecord[]) yield elementMetadata(element);
   for (const group of groups) yield groupMetadata(group);
   for (const period of periods) yield periodMetadata(period);
   for (const block of blocks) yield blockMetadata(block);

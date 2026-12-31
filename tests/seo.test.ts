@@ -1,4 +1,9 @@
 import { afterEach, describe, expect, test } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { useRouteMetadata } from '../src/hooks/useDocumentTitle';
+import type { FolioBundle } from '../src/lib/types';
 import { matchRoutes, type RouteObject } from 'react-router';
 import { router } from '../src/routes';
 import { allElements } from '../src/lib/data';
@@ -20,6 +25,7 @@ import {
   getIndexableComparisonPaths,
   getIndexableSeoRoutes,
   getNotFoundMetadata,
+  getRouteMetadata,
   getSeoMetadata,
   renderRobotsTxt,
   renderSeoHead,
@@ -193,6 +199,29 @@ describe('comparison canonicalization', () => {
 });
 
 describe('head, sitemap, and robots rendering', () => {
+  test('all 118 loaded folios give the same metadata as the generated HTML', () => {
+    for (const { symbol } of allElements) {
+      const file = join(__dirname, '..', 'data', 'generated', `folio-${symbol}.json`);
+      const { element } = JSON.parse(readFileSync(file, 'utf8')) as FolioBundle;
+      const path = `/elements/${symbol}`;
+      expect(getRouteMetadata(path, () => element)).toEqual(getSeoMetadata(path));
+    }
+  });
+
+  test('never uses a previous folio to describe another element', () => {
+    const { element } = JSON.parse(
+      readFileSync(join(__dirname, '../data/generated/folio-Fe.json'), 'utf8'),
+    ) as FolioBundle;
+    const hook = renderHook((path: string) => useRouteMetadata(path, element), {
+      initialProps: '/elements/Fe',
+    });
+    expect(document.title).toBe(getSeoMetadata('/elements/Fe')?.title);
+    hook.rerender('/elements/Au');
+    expect(document.title).toBe(getNotFoundMetadata('/elements/Au').title);
+    hook.unmount();
+    expect(getSeoMetadata('/elements/Fe/compare/Fe')).toEqual(getSeoMetadata('/elements/Fe'));
+  });
+
   test('renders all required Search, Open Graph, Twitter, and JSON-LD tags', () => {
     const metadata = getSeoMetadata('/elements/Fe');
     expect(metadata).not.toBeNull();

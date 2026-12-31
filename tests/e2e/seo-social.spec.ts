@@ -1,4 +1,5 @@
 import { expect, test } from './fixtures';
+import { settle } from './helpers/settle';
 
 const REQUIRED_HEAD_MARKERS = [
   'rel="canonical"',
@@ -111,8 +112,39 @@ test.describe('bot-visible search and social metadata', () => {
     expect(await missing.text()).toContain('name="robots" content="noindex,follow"');
   });
 
+  test('table and folio update metadata without fetching the full dataset', async ({ page }) => {
+    const scripts: string[] = [];
+    page.on('request', request => {
+      if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname);
+    });
+    await page.goto('/');
+    const iron = page.getByRole('button', { name: /Fe 26 Iron/ });
+    await expect(iron).toBeVisible();
+    await settle(page);
+    expect(scripts.some(path => /^\/assets\/elements-/.test(path))).toBe(false);
+
+    const canonical = page.locator('link[rel="canonical"]');
+    const schema = page.locator('script#atlas-structured-data');
+    const image = page.locator('meta[property="og:image"]');
+    await iron.click();
+    await expect(page).toHaveTitle(/Iron \(Fe\)/);
+    await expect(canonical).toHaveAttribute('href', 'https://atlas-48p.pages.dev/elements/Fe');
+    expect(await schema.textContent()).toContain('ChemicalSubstance');
+    await expect(image).toHaveAttribute('content', /\/Fe\.png$/);
+
+    await page.goBack();
+    await expect(iron).toBeVisible();
+    await expect(page).toHaveTitle(/Interactive Periodic Table/);
+    await expect(canonical).toHaveAttribute('href', 'https://atlas-48p.pages.dev/');
+    expect(await schema.textContent()).toContain('WebApplication');
+    await expect(image).toHaveAttribute('content', /\/social-card\.png$/);
+    await settle(page);
+    expect(scripts.some(path => /^\/assets\/elements-/.test(path))).toBe(false);
+  });
+
   test('hydration preserves a single current metadata set', async ({ page }) => {
     await page.goto('/elements/Fe');
+    await expect(page.locator('.folio-symbol')).toHaveText('Fe');
     await expect(page).toHaveTitle(/Iron \(Fe\)/);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     await expect(page.locator('meta[property="og:title"]')).toHaveCount(1);

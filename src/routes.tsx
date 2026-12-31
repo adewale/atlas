@@ -1,6 +1,7 @@
 import { lazy } from 'react';
-import { createBrowserRouter, redirect, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { createBrowserRouter, redirect, Outlet, ScrollRestoration, useLocation, useRouteLoaderData } from 'react-router';
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router';
+import type { FolioBundle } from './lib/types';
 import { getElement } from './lib/data';
 import { canonicalComparisonPath } from './lib/seo';
 import { useRouteMetadata } from './hooks/useDocumentTitle';
@@ -8,7 +9,8 @@ import { useRouteMetadata } from './hooks/useDocumentTitle';
 /** Root layout that provides scroll restoration for all routes. */
 function RootLayout() {
   const location = useLocation();
-  useRouteMetadata(location.pathname);
+  const folio = useRouteLoaderData<{ folioBundle: FolioBundle }>('element');
+  useRouteMetadata(location.pathname, folio?.folioBundle.element);
   return (
     <>
       <ScrollRestoration />
@@ -112,6 +114,7 @@ export const router = createBrowserRouter([
   /* ── Element ─────────────────────────────── */
   { path: '/elements', Component: ElementIndex, loader: loadElements },
   {
+    id: 'element',
     path: '/elements/:symbol',
     Component: Element,
     loader: async ({ params }: LoaderFunctionArgs) => {

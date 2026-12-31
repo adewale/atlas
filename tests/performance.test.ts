@@ -65,12 +65,6 @@ describe('Bundle size budgets', () => {
     const router = findAsset(assets, /react-router|router/i);
     expect(router).toBeDefined();
   });
-
-  it.skipIf(!hasBuild)('elements data is included in index bundle (statically imported)', () => {
-    const index = findAsset(assets, /^index-/);
-    expect(index).toBeDefined();
-    expect(index!.sizeKB).toBeGreaterThan(100);
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -121,6 +115,14 @@ describe('Lighthouse CI budgets', () => {
   function initialScriptKB(): number {
     return getInitialAssets().reduce((sum, a) => sum + a.sizeKB, 0);
   }
+
+  it.skipIf(!hasBuild)('keeps the full element dataset out of the initial script graph', () => {
+    // Vite emits a dedicated manual chunk for elements.json. It should
+    // still exist for the index and comparisons, but never be preloaded.
+    const elements = findAsset(assets, /^elements-/);
+    expect(elements).toBeDefined();
+    expect(getInitialAssets()).not.toContain(elements);
+  });
 
   it('lighthouse-budgets.json exists and parses as JSON', () => {
     const budgets = loadBudgets();
