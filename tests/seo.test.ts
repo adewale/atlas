@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { useRouteMetadata } from '../src/hooks/useDocumentTitle';
 import { matchRoutes, type RouteObject } from 'react-router';
 import { router } from '../src/routes';
 import { allElements } from '../src/lib/data';
@@ -193,6 +195,28 @@ describe('comparison canonicalization', () => {
 });
 
 describe('head, sitemap, and robots rendering', () => {
+  test('a late metadata import cannot replace the head after a quick return to the table', async () => {
+    const home = getSeoMetadata('/')!;
+    applySeoMetadata(home);
+    const hook = renderHook((path: string) => useRouteMetadata(path), {
+      initialProps: '/elements/Fe',
+    });
+    hook.rerender('/');
+    await vi.dynamicImportSettled();
+    expect(document.title).toBe(home.title);
+    expect(document.querySelector('link[rel="canonical"]')?.getAttribute('href')).toBe(home.canonicalUrl);
+    hook.unmount();
+  });
+
+  test('repairs a generic fallback head even when its canonical URL matches the destination', async () => {
+    applySeoMetadata(getNotFoundMetadata('/missing'));
+    const hook = renderHook(() => useRouteMetadata('/'));
+    await vi.dynamicImportSettled();
+    expect(document.title).toBe(getSeoMetadata('/')?.title);
+    expect(document.querySelector('meta[name="robots"]')?.getAttribute('content')).toMatch(/^index,/);
+    hook.unmount();
+  });
+
   test('renders all required Search, Open Graph, Twitter, and JSON-LD tags', () => {
     const metadata = getSeoMetadata('/elements/Fe');
     expect(metadata).not.toBeNull();

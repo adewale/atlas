@@ -782,7 +782,7 @@ export function renderSeoHead(metadata: SeoMetadata): string {
     `    <meta name="description" content="${description}" data-atlas-seo />`,
     `    <meta name="robots" content="${escapeHtml(metadata.robots)}" data-atlas-seo />`,
     `    <meta name="googlebot" content="${escapeHtml(metadata.robots)}" data-atlas-seo />`,
-    `    <link rel="canonical" href="${canonical}" data-atlas-seo />`,
+    `    <link rel="canonical" href="${canonical}" data-atlas-seo="${escapeHtml(metadata.path)}" />`,
     '    <meta property="og:locale" content="en_GB" data-atlas-seo />',
     '    <meta property="og:site_name" content="Atlas" data-atlas-seo />',
     `    <meta property="og:type" content="${metadata.ogType}" data-atlas-seo />`,
@@ -843,6 +843,7 @@ export function applySeoMetadata(metadata: SeoMetadata): void {
   const canonical = ensureSingleElement('link[rel="canonical"]', () => document.createElement('link'));
   canonical.setAttribute('rel', 'canonical');
   canonical.setAttribute('href', metadata.canonicalUrl);
+  canonical.dataset.atlasSeo = metadata.path;
 
   const openGraph: Record<string, string> = {
     'og:locale': 'en_GB',

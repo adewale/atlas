@@ -158,14 +158,13 @@ export default function PeriodicTable({ onSelectElement }: PeriodicTableProps) {
     return () => cancelAnimationFrame(id);
   }, []);
 
-  // Prefetch shared route data after the table has painted
+  // The folio loader already supplies the selected group and anomalies.
+  // Warm only the page component after the table has painted.
   useEffect(() => {
     const prefetch = () => {
       const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
       if (connection?.saveData || connection?.effectiveType?.includes('2g')) return;
 
-      import('../../data/generated/groups.json');
-      import('../../data/generated/anomalies.json');
       import('../pages/Element');
     };
     if ('requestIdleCallback' in window) {

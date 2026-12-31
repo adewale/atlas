@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import { createBrowserRouter, redirect, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import type { LoaderFunctionArgs, ShouldRevalidateFunctionArgs } from 'react-router';
 import { getElement } from './lib/data';
-import { canonicalComparisonPath } from './lib/seo';
+import { canonicalComparisonPathForElements } from './lib/comparisonPaths';
 import { useRouteMetadata } from './hooks/useDocumentTitle';
 
 /** Root layout that provides scroll restoration for all routes. */
@@ -159,8 +159,10 @@ export const router = createBrowserRouter([
     loader: async ({ params }: LoaderFunctionArgs) => {
       const symbol = params.symbol ?? '';
       const other = params.other ?? '';
-      const canonicalPath = canonicalComparisonPath(symbol, other);
-      if (!canonicalPath) return redirect('/');
+      const first = getElement(symbol);
+      const second = getElement(other);
+      if (!first || !second) return redirect('/');
+      const canonicalPath = canonicalComparisonPathForElements(first, second);
       const requestedPath = `/elements/${symbol}/compare/${other}`;
       if (canonicalPath !== requestedPath) return redirect(canonicalPath);
       return loadElements();
