@@ -112,7 +112,7 @@ test.describe('bot-visible search and social metadata', () => {
     expect(await missing.text()).toContain('name="robots" content="noindex,follow"');
   });
 
-  test('the table uses its generated head and updates metadata on navigation and back', async ({ page }) => {
+  test('table and folio update metadata without fetching the full dataset', async ({ page }) => {
     const scripts: string[] = [];
     page.on('request', request => {
       if (request.resourceType() === 'script') scripts.push(new URL(request.url()).pathname);
@@ -138,6 +138,8 @@ test.describe('bot-visible search and social metadata', () => {
     await expect(canonical).toHaveAttribute('href', 'https://atlas-48p.pages.dev/');
     expect(await schema.textContent()).toContain('WebApplication');
     await expect(image).toHaveAttribute('content', /\/social-card\.png$/);
+    await settle(page);
+    expect(scripts.some(path => /^\/assets\/elements-/.test(path))).toBe(false);
   });
 
   test('hydration preserves a single current metadata set', async ({ page }) => {

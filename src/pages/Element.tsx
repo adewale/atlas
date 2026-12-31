@@ -6,7 +6,6 @@ import { useViewTransitionNavigate } from '../hooks/useViewTransition';
 import { BACK_LINK_STYLE } from '../lib/theme';
 import { VT } from '../lib/transitions';
 import PageShell from '../components/PageShell';
-import { useDocumentTitle } from '../hooks/useDocumentTitle';
 
 export default function Element() {
   const { symbol } = useParams();
@@ -17,12 +16,6 @@ export default function Element() {
   const element = folioBundle?.element;
 
   const transitionNavigate = useViewTransitionNavigate();
-  useDocumentTitle(
-    gridEl ? gridEl.name : 'Element Not Found',
-    gridEl
-      ? `${gridEl.name} (${gridEl.symbol}) — atomic number ${gridEl.atomicNumber}, ${gridEl.category}. Discovery, properties, and relationships.`
-      : undefined,
-  );
 
   if (!gridEl || !element) {
     return (
