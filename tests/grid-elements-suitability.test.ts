@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'fs';
-import { resolve } from 'path';
 import gridElements from '../data/generated/grid-elements.json';
 import fullElements from '../data/generated/elements.json';
+import { gridElements as layoutElements } from '../src/lib/grid';
+import { allElements, getElement } from '../src/lib/data';
 
 /**
  * These tests verify that grid-elements.json is a suitable replacement for
@@ -37,6 +37,14 @@ const GRID_REQUIRED_FIELDS = [
 ] as const;
 
 describe('grid-elements.json suitability for PeriodicTable', () => {
+  it('supplies the same slim records to layout and symbol lookup', () => {
+    expect(layoutElements).toEqual(gridElements);
+    expect(allElements).toEqual(gridElements);
+    for (const element of gridElements) {
+      expect(getElement(element.symbol)).toEqual(element);
+    }
+  });
+
   it('contains exactly 118 elements', () => {
     expect(gridElements).toHaveLength(118);
   });
@@ -126,23 +134,5 @@ describe('grid-elements.json suitability for PeriodicTable', () => {
         expect(el, `${el.symbol} should NOT have "${field}"`).not.toHaveProperty(field);
       }
     }
-  });
-});
-
-describe('grid.ts and data.ts import the slim grid-elements.json (not full elements.json)', () => {
-  const gridSrc = readFileSync(resolve(__dirname, '../src/lib/grid.ts'), 'utf-8');
-  const dataSrc = readFileSync(resolve(__dirname, '../src/lib/data.ts'), 'utf-8');
-
-  it('grid.ts imports from grid-elements.json', () => {
-    expect(gridSrc).toMatch(/grid-elements\.json/);
-    expect(gridSrc).not.toMatch(/['"].*\/elements\.json['"]/);
-  });
-
-  it('data.ts does NOT eagerly import the full elements.json at module scope', () => {
-    // The full elements.json should only be loaded on-demand by route loaders,
-    // not synchronously at module scope in data.ts.
-    expect(dataSrc).not.toMatch(
-      /^import\s+\w+\s+from\s+['"].*\/elements\.json['"]/m,
-    );
   });
 });
